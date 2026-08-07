@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>今日何する？</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #1e1e2f 0%, #0d0d15 100%);
+      color: #f0f0f5;
+      padding: 20px;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      position: relative;
+      overflow-x: hidden;
+    }
+    .container {
+      width: 100%;
+      max-width: 480px;
+      background: rgba(35, 35, 55, 0.95);
+      padding: 24px;
+      border-radius: 20px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.1);
+      border: 1px solid rgba(212, 175, 55, 0.3);
+      position: relative;
+      z-index: 2;
+    }
+    h1 {
+      font-size: 1.35rem;
+      text-align: center;
+      margin-bottom: 20px;
+      background: linear-gradient(45deg, #ffd700, #ffae00);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: 1px;
+    }
+    .input-group {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    input[type="text"] {
+      flex: 1;
+      padding: 12px 14px;
+      border: 1px solid #444466;
+      border-radius: 10px;
+      font-size: 1rem;
+      outline: none;
+      background: #181825;
+      color: #fff;
+    }
+    input[type="text"]:focus {
+      border-color: #ffd700;
+    }
+    select {
+      padding: 0 10px;
+      border: 1px solid #444466;
+      border-radius: 10px;
+      background: #181825;
+      color: #ffd700;
+      font-weight: bold;
+      outline: none;
+      cursor: pointer;
+    }
+    button {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #ffd700 0%, #d4af37 100%);
+      color: #1a1a1a;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(212, 175, 55, 0.3);
+      transition: transform 0.1s;
+    }
+    button:active { transform: scale(0.97); }
+    
+    /* 紙吹雪用キャンバス */
+    #confettiCanvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* 宝箱エリア */
+    .chest-section {
+      text-align: center;
+      margin: 24px 0;
+      padding: 24px 10px;
+      background: radial-gradient(circle, #2a2a48 0%, #1a1a2e 100%);
+      border-radius: 16px;
+      border: 2px solid #d4af37;
+      box-shadow: 0 0 15px rgba(212, 175, 55, 0.2);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .chest-container {
+      width: 140px;
+      height: 110px;
+      position: relative;
+      margin-bottom: 20px;
+      perspective: 400px;
+    }
+
+    .chest-base {
+      width: 100%;
+      height: 70px;
+      position: absolute;
+      bottom: 0;
+      background: linear-gradient(180deg, #8b4513 0%, #5c2e0b 100%);
+      border-radius: 0 0 12px 12px;
+      border: 3px solid #ffd700;
+      box-sizing: border-box;
+      box-shadow: inset 0 0 10px rgba(0,0,0,0.5), 0 8px 15px rgba(0,0,0,0.4);
+    }
+    .chest-base::before, .chest-base::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 16px;
+      background: linear-gradient(180deg, #ffd700 0%, #b8860b 100%);
+      border: 1px solid #5c2e0b;
+    }
+    .chest-base::before { left: 15px; }
+    .chest-base::after { right: 15px; }
+    
+    .chest-lock {
+      width: 20px;
+      height: 24px;
+      background: linear-gradient(180deg, #ffd700, #b8860b);
+      border-radius: 4px;
+      position: absolute;
+      top: 15px;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 1px solid #3d1f07;
+      z-index: 3;
+    }
+    .chest-lock::after {
+      content: '';
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      background: #2a1505;
+      border-radius: 50%;
+      top: 8px;
+      left: 7px;
+    }
+
+    .chest-lid {
+      width: 100%;
+      height: 45px;
+      position: absolute;
+      top: 0;
+      background: linear-gradient(180deg, #a0522d 0%, #70360d 100%);
+      border-radius: 14px 14px 0 0;
+      border: 3px solid #ffd700;
+      box-sizing: border-box;
+      transform-origin: bottom;
+      transition: transform 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      z-index: 2;
+    }
+    .chest-lid::before, .chest-lid::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 16px;
+      background: linear-gradient(180deg, #ffd700 0%, #b8860b 100%);
+      border: 1px solid #5c2e0b;
+    }
+    .chest-lid::before { left: 15px; }
+    .chest-lid::after { right: 15px; }
+
+    .chest-container.open .chest-lid {
+      transform: rotateX(-110deg);
+    }
+
+    /* 揺れるアニメーション */
+    .shake { animation: shakeAnim 0.5s infinite; }
+    .shake-ssr { animation: shakeAnim 0.15s infinite; }
+    @keyframes shakeAnim {
+      0% { transform: rotate(0deg); }
+      20% { transform: rotate(-8deg); }
+      40% { transform: rotate(8deg); }
+      60% { transform: rotate(-8deg); }
+      80% { transform: rotate(8deg); }
+      100% { transform: rotate(0deg); }
+    }
+
+    .open-btn {
+      background: linear-gradient(180deg, #ffae00 0%, #e67e22 100%);
+      color: #fff;
+      width: 100%;
+      padding: 14px;
+      font-size: 1.15rem;
+      box-shadow: 0 4px 15px rgba(230, 126, 34, 0.4);
+      text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+    }
+    .result-card {
+      margin-top: 18px;
+      padding: 20px;
+      background: #141420;
+      border: 2px solid #ffd700;
+      border-radius: 14px;
+      display: none;
+      width: 100%;
+      box-shadow: 0 0 20px rgba(255, 215, 0, 0.2);
+      animation: fadeIn 0.4s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .result-title {
+      font-size: 0.9rem;
+      color: #ffd700;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 215, 0, 0.2);
+      padding-bottom: 6px;
+    }
+    
+    /* 強化した「今日やること」テキスト設定 */
+    .result-text {
+      font-size: 1.8rem;
+      font-weight: 900;
+      color: #fff200;
+      text-shadow: 0 0 12px rgba(255, 242, 0, 0.6), 0 2px 4px rgba(0,0,0,0.9);
+      margin: 18px 0 24px 0;
+      text-align: center;
+      letter-spacing: 1px;
+      word-break: break-all;
+      line-height: 1.3;
+    }
+    
+    .action-btns {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .action-btns-sub {
+      display: flex;
+      gap: 8px;
+    }
+    .btn-complete {
+      background: linear-gradient(180deg, #2ecc71 0%, #27ae60 100%);
+      color: #fff;
+      width: 100%;
+      box-shadow: 0 4px 10px rgba(46, 204, 113, 0.3);
+    }
+    .btn-delete {
+      background: linear-gradient(180deg, #e74c3c 0%, #c0392b 100%);
+      color: #fff;
+      flex: 1;
+      box-shadow: 0 4px 10px rgba(231, 76, 60, 0.3);
+    }
+    .btn-keep {
+      background: linear-gradient(180deg, #7f8c8d 0%, #95a5a6 100%);
+      color: #fff;
+      flex: 1;
+    }
+    
+    /* レアリティバッジ */
+    .badge {
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: bold;
+    }
+    .badge-N { background: #34495e; color: #bdc3c7; border: 1px solid #7f8c8d; }
+    .badge-R { background: #8e44ad; color: #f39c12; border: 1px solid #9b59b6; }
+    .badge-SSR { background: linear-gradient(45deg, #f1c40f, #e74c3c); color: #fff; border: 1px solid #ffd700; box-shadow: 0 0 6px #ffd700; }
+
+    /* リスト＆履歴 */
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .section-header h2 {
+      font-size: 1rem;
+      color: #d4af37;
+    }
+    .toggle-btn {
+      background: none;
+      color: #3498db;
+      font-size: 0.85rem;
+      padding: 4px 8px;
+      font-weight: normal;
+      box-shadow: none;
+    }
+    ul { list-style: none; }
+    li {
+      padding: 12px;
+      background: #181825;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid #33334d;
+    }
+    .todo-text {
+      flex: 1;
+      word-break: break-all;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .item-btns {
+      display: flex;
+      gap: 6px;
+    }
+    .btn-item-edit {
+      background: #34495e;
+      color: #fff;
+      font-size: 0.75rem;
+      padding: 6px 10px;
+      box-shadow: none;
+    }
+    .btn-item-del {
+      background: #c0392b;
+      color: #fff;
+      font-size: 0.75rem;
+      padding: 6px 10px;
+      box-shadow: none;
+    }
+    .empty-msg {
+      color: #777799;
+      font-size: 0.9rem;
+      text-align: center;
+      padding: 12px 0;
+      width: 100%;
+      background: transparent;
+      border: none;
+    }
+    .history-section {
+      margin-top: 24px;
+      padding-top: 16px;
+      border-top: 1px solid #33334d;
+    }
+    .history-item {
+      font-size: 0.9rem;
+      background: #151520;
+    }
+    .history-date {
+      font-size: 0.75rem;
+      color: #f1c40f;
+      margin-right: 8px;
+      font-weight: bold;
+    }
+    .clear-history-btn {
+      background: none;
+      color: #e74c3c;
+      font-size: 0.75rem;
+      padding: 4px;
+      font-weight: normal;
+      box-shadow: none;
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="confettiCanvas"></canvas>
+
+<div class="container">
+  <h1>👑 今日何する？</h1>
+
+  <div class="input-group">
+    <input type="text" id="todoInput" placeholder="やりたいことを入力...">
+    <select id="raritySelect">
+      <option value="N">ノーマル</option>
+      <option value="R">レア</option>
+      <option value="SSR">SSR</option>
+    </select>
+    <button onclick="addTodo()">追加</button>
+  </div>
+
+  <div class="chest-section">
+    <div class="chest-container" id="chestContainer">
+      <div class="chest-lid"></div>
+      <div class="chest-base">
+        <div class="chest-lock"></div>
+      </div>
+    </div>
+    
+    <button class="open-btn" id="openBtn" onclick="openChest()">宝箱を開ける！</button>
+
+    <div class="result-card" id="resultCard">
+      <div class="result-title">
+        <span>✨ 今日やること：</span>
+        <span id="resultRarity" class="badge"></span>
+      </div>
+      <div class="result-text" id="resultText"></div>
+      <div class="action-btns">
+        <button class="btn-complete" onclick="completeTask()">🎉 達成！(履歴に残して削除)</button>
+        <div class="action-btns-sub">
+          <button class="btn-keep" onclick="keepTask()">閉じる (残す)</button>
+          <button class="btn-delete" onclick="deleteTask()">リストから削除</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="list-section">
+    <div class="section-header">
+      <h2>📜 やりたいこと一覧 (<span id="count">0</span>)</h2>
+      <button class="toggle-btn" id="toggleBtn" onclick="toggleList()">表示する</button>
+    </div>
+    <ul id="todoList" style="display: none;"></ul>
+  </div>
+
+  <div class="history-section">
+    <div class="section-header">
+      <h2>🏆 達成履歴 (<span id="historyCount">0</span>)</h2>
+      <div>
+        <button class="clear-history-btn" onclick="clearHistory()">履歴消去</button>
+        <button class="toggle-btn" id="toggleHistoryBtn" onclick="toggleHistory()">表示する</button>
+      </div>
+    </div>
+    <ul id="historyList" style="display: none;"></ul>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'treasure_todo_list_rarity';
+  const HISTORY_KEY = 'treasure_todo_history_rarity';
+  
+  let todos = loadData(STORAGE_KEY);
+  let history = loadData(HISTORY_KEY);
+  let currentSelectedIndex = -1;
+  let isListVisible = false;
+  let isHistoryVisible = false;
+
+  // キャンバス設定
+  const canvas = document.getElementById('confettiCanvas');
+  const ctx = canvas.getContext('2d');
+  let confettiParticles = [];
+  let animId = null;
+
+  function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  function loadData(key) {
+    const data = localStorage.getItem(key);
+    return data ? JSON.parse(data) : [];
+  }
+
+  function saveData(key, data) {
+    localStorage.setItem(key, JSON.stringify(data));
+  }
+
+  function render() {
+    renderTodoList();
+    renderHistoryList();
+  }
+
+  function renderTodoList() {
+    const listEl = document.getElementById('todoList');
+    const countEl = document.getElementById('count');
+    listEl.innerHTML = '';
+    countEl.textContent = todos.length;
+
+    if (todos.length === 0) {
+      listEl.innerHTML = '<li class="empty-msg">やりたいことが登録されていません</li>';
+      return;
+    }
+
+    todos.forEach((todo, index) => {
+      const li = document.createElement('li');
+      
+      const span = document.createElement('span');
+      span.className = 'todo-text';
+      
+      const badge = document.createElement('span');
+      badge.className = `badge badge-${todo.rarity}`;
+      badge.textContent = todo.rarity;
+      
+      const textSpan = document.createElement('span');
+      textSpan.textContent = todo.text;
+
+      span.appendChild(badge);
+      span.appendChild(textSpan);
+
+      const btnGroup = document.createElement('div');
+      btnGroup.className = 'item-btns';
+
+      const editBtn = document.createElement('button');
+      editBtn.className = 'btn-item-edit';
+      editBtn.textContent = '編集';
+      editBtn.onclick = () => editItem(index);
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn-item-del';
+      delBtn.textContent = '削除';
+      delBtn.onclick = () => deleteItem(index);
+
+      btnGroup.appendChild(editBtn);
+      btnGroup.appendChild(delBtn);
+      li.appendChild(span);
+      li.appendChild(btnGroup);
+      listEl.appendChild(li);
+    });
+  }
+
+  function renderHistoryList() {
+    const historyEl = document.getElementById('historyList');
+    const historyCountEl = document.getElementById('historyCount');
+    historyEl.innerHTML = '';
+    historyCountEl.textContent = history.length;
+
+    if (history.length === 0) {
+      historyEl.innerHTML = '<li class="empty-msg">まだ達成した履歴はありません</li>';
+      return;
+    }
+
+    history.forEach((item, index) => {
+      const li = document.createElement('li');
+      li.className = 'history-item';
+
+      const infoDiv = document.createElement('div');
+      infoDiv.className = 'todo-text';
+
+      const dateSpan = document.createElement('span');
+      dateSpan.className = 'history-date';
+      dateSpan.textContent = item.date;
+
+      const badge = document.createElement('span');
+      badge.className = `badge badge-${item.rarity}`;
+      badge.textContent = item.rarity;
+
+      const textSpan = document.createElement('span');
+      textSpan.textContent = item.text;
+
+      infoDiv.appendChild(dateSpan);
+      infoDiv.appendChild(badge);
+      infoDiv.appendChild(textSpan);
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'btn-item-del';
+      delBtn.textContent = '削除';
+      delBtn.onclick = () => deleteHistoryItem(index);
+
+      li.appendChild(infoDiv);
+      li.appendChild(delBtn);
+      historyEl.appendChild(li);
+    });
+  }
+
+  function toggleList() {
+    isListVisible = !isListVisible;
+    const listEl = document.getElementById('todoList');
+    const toggleBtn = document.getElementById('toggleBtn');
+    
+    if (isListVisible) {
+      listEl.style.display = 'block';
+      toggleBtn.textContent = '非表示にする';
+    } else {
+      listEl.style.display = 'none';
+      toggleBtn.textContent = '表示する';
+    }
+  }
+
+  function toggleHistory() {
+    isHistoryVisible = !isHistoryVisible;
+    const historyEl = document.getElementById('historyList');
+    const toggleBtn = document.getElementById('toggleHistoryBtn');
+    
+    if (isHistoryVisible) {
+      historyEl.style.display = 'block';
+      toggleBtn.textContent = '非表示にする';
+    } else {
+      historyEl.style.display = 'none';
+      toggleBtn.textContent = '表示する';
+    }
+  }
+
+  function addTodo() {
+    const input = document.getElementById('todoInput');
+    const raritySelect = document.getElementById('raritySelect');
+    const text = input.value.trim();
+    if (!text) return;
+    
+    todos.push({ text: text, rarity: raritySelect.value });
+    saveData(STORAGE_KEY, todos);
+    input.value = '';
+    render();
+  }
+
+  function editItem(index) {
+    const newText = prompt('やりたいことを修正してください:', todos[index].text);
+    if (newText !== null && newText.trim() !== '') {
+      todos[index].text = newText.trim();
+      saveData(STORAGE_KEY, todos);
+      render();
+    }
+  }
+
+  function deleteItem(index) {
+    if (confirm('本当に削除しますか？')) {
+      todos.splice(index, 1);
+      saveData(STORAGE_KEY, todos);
+      render();
+    }
+  }
+
+  /* 紙吹雪エフェクト */
+  function triggerConfetti(rarity) {
+    confettiParticles = [];
+    if (animId) cancelAnimationFrame(animId);
+
+    const rect = document.getElementById('chestContainer').getBoundingClientRect();
+    const startX = rect.left + rect.width / 2;
+    const startY = rect.top + 30;
+
+    let count = 40;
+    let colors = ['#00bfff', '#87cefa', '#ffffff'];
+    let speedMult = 1;
+
+    if (rarity === 'R') {
+      count = 90;
+      colors = ['#a020f0', '#ff007f', '#ffd700', '#ffffff'];
+      speedMult = 1.4;
+    } else if (rarity === 'SSR') {
+      count = 180;
+      colors = ['#ffd700', '#ff0055', '#00ffff', '#ffae00', '#ffffff', '#00ff66'];
+      speedMult = 2.0;
+    }
+
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * (i / count)) + (Math.random() - 0.5);
+      const speed = (Math.random() * 8 + 4) * speedMult;
+      
+      confettiParticles.push({
+        x: startX,
+        y: startY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - (rarity === 'SSR' ? 5 : 2),
+        size: Math.random() * 8 + 6,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        rotation: Math.random() * 360,
+        rotSpeed: (Math.random() - 0.5) * 10,
+        gravity: 0.15,
+        drag: 0.98,
+        opacity: 1,
+        isStar: rarity === 'SSR' && Math.random() > 0.6
+      });
+    }
+
+    animateConfetti();
+  }
+
+  function animateConfetti() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    let active = false;
+
+    confettiParticles.forEach(p => {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vx *= p.drag;
+      p.vy *= p.drag;
+      p.vy += p.gravity;
+      p.rotation += p.rotSpeed;
+      p.opacity -= 0.008;
+
+      if (p.opacity > 0) {
+        active = true;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rotation * Math.PI) / 180);
+        ctx.globalAlpha = Math.max(0, p.opacity);
+        ctx.fillStyle = p.color;
+
+        if (p.isStar) {
+          ctx.beginPath();
+          for (let i = 0; i < 5; i++) {
+            ctx.lineTo(Math.cos((18 + i * 72) * Math.PI / 180) * p.size, -Math.sin((18 + i * 72) * Math.PI / 180) * p.size);
+            ctx.lineTo(Math.cos((54 + i * 72) * Math.PI / 180) * (p.size/2), -Math.sin((54 + i * 72) * Math.PI / 180) * (p.size/2));
+          }
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size / 1.5);
+        }
+
+        ctx.restore();
+      }
+    });
+
+    if (active) {
+      animId = requestAnimationFrame(animateConfetti);
+    } else {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  }
+
+  function openChest() {
+    if (todos.length === 0) {
+      alert('まずは「やりたいこと」を追加してください！');
+      return;
+    }
+    
+    resetResult();
+    const chestContainer = document.getElementById('chestContainer');
+    const openBtn = document.getElementById('openBtn');
+    
+    const randomIndex = Math.floor(Math.random() * todos.length);
+    currentSelectedIndex = randomIndex;
+    const selectedTask = todos[randomIndex];
+
+    const shakeClass = selectedTask.rarity === 'SSR' ? 'shake-ssr' : 'shake';
+    chestContainer.classList.add(shakeClass);
+    openBtn.disabled = true;
+
+    const shakeTime = selectedTask.rarity === 'SSR' ? 1000 : 600;
+
+    setTimeout(() => {
+      chestContainer.classList.remove(shakeClass);
+      chestContainer.classList.add('open');
+      
+      triggerConfetti(selectedTask.rarity);
+
+      setTimeout(() => {
+        document.getElementById('resultText').textContent = selectedTask.text;
+        
+        const rarityBadge = document.getElementById('resultRarity');
+        rarityBadge.className = `badge badge-${selectedTask.rarity}`;
+        rarityBadge.textContent = selectedTask.rarity;
+
+        document.getElementById('resultCard').style.display = 'block';
+        openBtn.disabled = false;
+      }, 300);
+    }, shakeTime);
+  }
+
+  function completeTask() {
+    if (currentSelectedIndex !== -1) {
+      const task = todos[currentSelectedIndex];
+      const now = new Date();
+      const dateStr = `${now.getMonth() + 1}/${now.getDate()}`;
+      
+      history.unshift({ text: task.text, rarity: task.rarity, date: dateStr });
+      saveData(HISTORY_KEY, history);
+
+      todos.splice(currentSelectedIndex, 1);
+      saveData(STORAGE_KEY, todos);
+
+      render();
+    }
+    resetResult();
+  }
+
+  function keepTask() {
+    resetResult();
+  }
+
+  function deleteTask() {
+    if (currentSelectedIndex !== -1) {
+      todos.splice(currentSelectedIndex, 1);
+      saveData(STORAGE_KEY, todos);
+      render();
+    }
+    resetResult();
+  }
+
+  function deleteHistoryItem(index) {
+    history.splice(index, 1);
+    saveData(HISTORY_KEY, history);
+    renderHistoryList();
+  }
+
+  function clearHistory() {
+    if (history.length === 0) return;
+    if (confirm('達成履歴をすべて消去しますか？')) {
+      history = [];
+      saveData(HISTORY_KEY, history);
+      renderHistoryList();
+    }
+  }
+
+  function resetResult() {
+    const chestContainer = document.getElementById('chestContainer');
+    chestContainer.className = 'chest-container';
+    document.getElementById('resultCard').style.display = 'none';
+    currentSelectedIndex = -1;
+  }
+
+  render();
+</script>
+
+</body>
+</html>
